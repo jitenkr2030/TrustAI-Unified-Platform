@@ -1,0 +1,10 @@
+source "https://rubygems.org"
+
+# Specify your gem's dependencies in trustai_sdk.gemspec
+gemspec
+
+group :development, :test do
+  gem "rspec", "~> 3.12"
+  gem "simplecov", "~> 0.22.0"
+  gem "webmock", "~> 3.18"
+end

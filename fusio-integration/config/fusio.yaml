@@ -1,0 +1,114 @@
+# Fusio Configuration for TrustAI Platform
+# Main configuration file for Fusio setup
+
+# Project Configuration
+project:
+  name: "TrustAI Unified Platform"
+  version: "2.0.0"
+  description: "Multi-Industry AI Platform with API Management"
+  key: "${FUSIO_PROJECT_KEY}"
+
+# Database Connection
+connection:
+  url: "${FUSIO_CONNECTION}"
+  driver: "pdo-mysql"
+  
+# Application Configuration
+app:
+  url: "${FUSIO_APP_URL}"
+  secret: "${FUSIO_APP_SECRET}"
+  
+# Backend Configuration
+backend:
+  user: "${FUSIO_BACKEND_USER}"
+  email: "${FUSIO_BACKEND_EMAIL}"
+  password: "${FUSIO_BACKEND_PW}"
+
+# CORS Configuration
+cors:
+  allowed_origins:
+    - "https://trustai.com"
+    - "https://dashboard.trustai.com"
+    - "https://developer.trustai.com"
+  allowed_methods:
+    - "GET"
+    - "POST"
+    - "PUT"
+    - "DELETE"
+    - "OPTIONS"
+  allowed_headers:
+    - "Content-Type"
+    - "Authorization"
+    - "X-API-Key"
+    - "X-Tenant-ID"
+
+# Authentication Configuration
+authentication:
+  enabled: true
+  methods:
+    - "api_key"
+    - "oauth2"
+    - "jwt"
+  token_ttl: 3600
+  
+# Rate Limiting Configuration
+rate_limit:
+  enabled: true
+  requests_per_minute: "${RATE_LIMIT_REQUESTS_PER_MINUTE}"
+  burst_limit: 100
+  
+# TrustAI Integration Settings
+trustai:
+  control_plane_url: "${TRUSTAI_CONTROL_PLANE_URL}"
+  api_key: "${TRUSTAI_API_KEY}"
+  industries:
+    healthcare:
+      url: "${HEALTHCARE_MODULE_URL}"
+      enabled: true
+    financial:
+      url: "${FINANCIAL_MODULE_URL}"
+      enabled: true
+    legal:
+      url: "${LEGAL_MODULE_URL}"
+      enabled: true
+    government:
+      url: "${GOVERNMENT_MODULE_URL}"
+      enabled: true
+    research:
+      url: "${RESEARCH_MODULE_URL}"
+      enabled: true
+  
+# Customer Portal Integration
+customer_portal:
+  url: "${CUSTOMER_PORTAL_URL}"
+  api_key: "${TRUSTAI_API_KEY}"
+  
+# Payment Gateway Integration
+payment_gateway:
+  provider: "stripe"
+  url: "${PAYMENT_GATEWAY_URL}"
+  webhook_secret: "${STRIPE_WEBHOOK_SECRET}"
+  
+# Monitoring Configuration
+monitoring:
+  enabled: "${MONITORING_ENABLED}"
+  endpoint: "${ANALYTICS_ENDPOINT}"
+  health_check:
+    timeout: "${HEALTH_CHECK_TIMEOUT}"
+    interval: "${HEALTH_CHECK_INTERVAL}"
+    
+# Cache Configuration
+cache:
+  driver: "redis"
+  url: "${REDIS_URL}"
+  ttl: "${CACHE_TTL}"
+  
+# Logging Configuration
+logging:
+  level: "${LOG_LEVEL}"
+  format: "${LOG_FORMAT}"
+  
+# Development Settings
+development:
+  environment: "${ENVIRONMENT}"
+  debug: "${DEBUG}"

@@ -1,0 +1,42 @@
+{
+  "name": "trustai-sdk",
+  "version": "2.0.0",
+  "description": "TrustAI Multi-Industry SDK for JavaScript/Node.js",
+  "main": "lib/trustai.js",
+  "scripts": {
+    "test": "jest",
+    "build": "npm run build:lib",
+    "build:lib": "mkdirp lib && cp -r src/* lib/",
+    "dev": "nodemon examples/basic.js",
+    "lint": "eslint src/",
+    "format": "prettier --write src/"
+  },
+  "keywords": [
+    "trustai",
+    "ai",
+    "healthcare",
+    "financial",
+    "legal",
+    "government",
+    "research",
+    "sdk",
+    "api"
+  ],
+  "author": "MiniMax Agent",
+  "license": "MIT",
+  "dependencies": {
+    "axios": "^1.6.0",
+    "dotenv": "^16.3.1",
+    "form-data": "^4.0.0"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "nodemon": "^3.0.1",
+    "eslint": "^8.54.0",
+    "prettier": "^3.1.0",
+    "mkdirp": "^3.0.1"
+  },
+  "engines": {
+    "node": ">=14.0.0"
+  }
+}

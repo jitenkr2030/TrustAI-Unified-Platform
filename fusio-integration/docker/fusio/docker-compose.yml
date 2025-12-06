@@ -1,0 +1,165 @@
+version: '3.8'
+
+services:
+  # Fusio API Gateway
+  fusio:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: trustai-fusio
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      - FUSIO_PROJECT_KEY=trustai-unified-platform
+      - FUSIO_CONNECTION=pdo-mysql://trustai_user:trustai_password@mysql-fusio/trustai_fusio
+      - FUSIO_BACKEND_USER=admin
+      - FUSIO_BACKEND_EMAIL=admin@trustai.com
+      - FUSIO_BACKEND_PW=TrustAI2025Secure!
+      - FUSIO_APP_URL=https://api.trustai.com
+      - TRUSTAI_CONTROL_PLANE_URL=http://host.docker.internal:8000
+      - TRUSTAI_API_KEY=trustai_secure_api_key_2025
+      - HEALTHCARE_MODULE_URL=http://host.docker.internal:8001
+      - FINANCIAL_MODULE_URL=http://host.docker.internal:8002
+      - LEGAL_MODULE_URL=http://host.docker.internal:8003
+      - GOVERNMENT_MODULE_URL=http://host.docker.internal:8004
+      - RESEARCH_MODULE_URL=http://host.docker.internal:8005
+      - CUSTOMER_PORTAL_URL=http://host.docker.internal:8006
+      - PAYMENT_GATEWAY_URL=http://host.docker.internal:8007
+      - TRUSTAI_DATABASE_URL=mysql:host=mysql-fusio;dbname=trustai_platform
+      - TRUSTAI_DB_USER=trustai_user
+      - TRUSTAI_DB_PASSWORD=trustai_password
+    volumes:
+      - ../config:/app/config:ro
+      - ../logs:/app/logs
+      - ../actions:/app/src/Action/TrustAI:ro
+      - ../auth:/app/src/Auth:ro
+    depends_on:
+      - mysql-fusio
+      - redis-fusio
+    networks:
+      - trustai-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # MySQL database for Fusio
+  mysql-fusio:
+    image: mysql:8.0
+    container_name: trustai-mysql-fusio
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: trustai_root_password_2025
+      MYSQL_DATABASE: trustai_fusio
+      MYSQL_USER: trustai_user
+      MYSQL_PASSWORD: trustai_password
+    volumes:
+      - mysql-fusio-data:/var/lib/mysql
+      - ../database/setup_trustai_fusio.sql:/docker-entrypoint-initdb.d/01-setup.sql:ro
+    ports:
+      - "3307:3306"  # Use different port to avoid conflicts
+    networks:
+      - trustai-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Redis for caching
+  redis-fusio:
+    image: redis:7-alpine
+    container_name: trustai-redis-fusio
+    restart: unless-stopped
+    command: redis-server --appendonly yes --requirepass trustai_redis_password
+    volumes:
+      - redis-fusio-data:/data
+    ports:
+      - "6380:6379"
+    networks:
+      - trustai-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Nginx reverse proxy
+  nginx-fusio:
+    image: nginx:alpine
+    container_name: trustai-nginx-fusio
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ../nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ../nginx/ssl:/etc/nginx/ssl:ro
+      - nginx-logs:/var/log/nginx
+    depends_on:
+      - fusio
+    networks:
+      - trustai-network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Prometheus monitoring
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: trustai-prometheus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ../monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=200h'
+      - '--web.enable-lifecycle'
+    networks:
+      - trustai-network
+
+  # Grafana dashboard
+  grafana:
+    image: grafana/grafana:latest
+    container_name: trustai-grafana
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=trustai_grafana_admin
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ../monitoring/grafana:/etc/grafana/provisioning
+    depends_on:
+      - prometheus
+    networks:
+      - trustai-network
+
+volumes:
+  mysql-fusio-data:
+    driver: local
+  redis-fusio-data:
+    driver: local
+  prometheus-data:
+    driver: local
+  grafana-data:
+    driver: local
+  nginx-logs:
+    driver: local
+
+networks:
+  trustai-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16

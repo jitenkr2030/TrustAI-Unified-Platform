@@ -1,0 +1,406 @@
+"""
+Enhanced Control Plane API for Multi-Industry Support
+Provides unified API endpoints for all supported industries
+"""
+
+from fastapi import FastAPI, HTTPException, Depends, Path, Query
+from pydantic import BaseModel, Field
+from typing import Dict, Any, List, Optional, Union
+import logging
+from datetime import datetime
+
+from ..core.industry_framework import industry_registry, IndustryType
+from ..core.compliance_framework import compliance_registry
+
+logger = logging.getLogger(__name__)
+
+# FastAPI app initialization
+app = FastAPI(
+    title="TrustAI Multi-Industry Platform API",
+    description="Unified API for Healthcare, Financial, Legal, Government, and Research AI services",
+    version="2.0.0",
+    docs_url="/docs",
+    redoc_url="/redoc"
+)
+
+
+# Pydantic models for API requests/responses
+
+class IndustryTenantCreate(BaseModel):
+    """Request model for creating industry-specific tenant"""
+    tenant_name: str = Field(..., description="Name of the tenant organization")
+    industry_type: IndustryType = Field(..., description="Industry type")
+    contact_email: str = Field(..., description="Primary contact email")
+    organization_size: str = Field(default="medium", description="Organization size")
+    compliance_requirements: List[str] = Field(default_factory=list, description="Required compliance frameworks")
+    
+    # Industry-specific fields
+    healthcare_specific: Optional[Dict[str, Any]] = Field(default=None, description="Healthcare-specific configuration")
+    financial_specific: Optional[Dict[str, Any]] = Field(default=None, description="Financial-specific configuration")
+    legal_specific: Optional[Dict[str, Any]] = Field(default=None, description="Legal-specific configuration")
+    government_specific: Optional[Dict[str, Any]] = Field(default=None, description="Government-specific configuration")
+    clearance_level: Optional[str] = Field(default="secret", description="Security clearance level for government")
+    research_specific: Optional[Dict[str, Any]] = Field(default=None, description="Research-specific configuration")
+    irb_approval: Optional[bool] = Field(default=False, description="IRB approval status for research")
+
+
+class IndustryTenantResponse(BaseModel):
+    """Response model for tenant information"""
+    tenant_id: str
+    tenant_name: str
+    industry_type: str
+    configuration: Dict[str, Any]
+    compliance_status: Dict[str, Any]
+    created_at: datetime
+    status: str
+
+
+class ComplianceAssessmentRequest(BaseModel):
+    """Request model for compliance assessment"""
+    framework: str = Field(..., description="Compliance framework to assess")
+    tenant_id: str = Field(..., description="Tenant ID to assess")
+    assessment_type: str = Field(default="full", description="Type of assessment")
+
+
+class IndustryFeaturesResponse(BaseModel):
+    """Response model for industry features"""
+    industry_type: str
+    features: Dict[str, Any]
+    capabilities: Dict[str, Any]
+    compliance_frameworks: List[str]
+
+
+class TenantListResponse(BaseModel):
+    """Response model for tenant listing"""
+    tenants: List[IndustryTenantResponse]
+    total_count: int
+    industry_breakdown: Dict[str, int]
+
+
+# Mock data storage (in production, this would be a database)
+tenant_storage: Dict[str, Dict[str, Any]] = {}
+
+
+@app.get("/")
+async def root():
+    """Root endpoint with API information"""
+    return {
+        "service": "TrustAI Multi-Industry Platform",
+        "version": "2.0.0",
+        "supported_industries": [industry.value for industry in IndustryType],
+        "supported_compliance_frameworks": compliance_registry.list_supported_frameworks(),
+        "docs_url": "/docs",
+        "status": "operational"
+    }
+
+
+@app.get("/health")
+async def health_check():
+    """Health check endpoint"""
+    return {
+        "status": "healthy",
+        "timestamp": datetime.now().isoformat(),
+        "services": {
+            "industry_registry": "operational",
+            "compliance_registry": "operational",
+            "control_plane": "operational"
+        }
+    }
+
+
+@app.get("/v1/industries", response_model=List[str])
+async def list_supported_industries():
+    """List all supported industry types"""
+    return [industry.value for industry in industry_registry.list_supported_industries()]
+
+
+@app.get("/v1/compliance/frameworks", response_model=List[str])
+async def list_compliance_frameworks():
+    """List all supported compliance frameworks"""
+    return compliance_registry.list_supported_frameworks()
+
+
+@app.post("/v1/tenants", response_model=IndustryTenantResponse)
+async def create_industry_tenant(
+    tenant_data: IndustryTenantCreate,
+    industry_type: IndustryType = Query(..., description="Industry type")
+):
+    """
+    Create a new industry-specific tenant
+    Automatically configures the tenant based on industry requirements
+    """
+    try:
+        # Generate tenant ID (in production, this would be generated by database)
+        tenant_id = f"tenant_{len(tenant_storage) + 1:06d}"
+        
+        # Prepare tenant configuration
+        tenant_config = {
+            "tenant_name": tenant_data.tenant_name,
+            "contact_email": tenant_data.contact_email,
+            "organization_size": tenant_data.organization_size,
+            "compliance_requirements": tenant_data.compliance_requirements,
+            "created_at": datetime.now().isoformat()
+        }
+        
+        # Add industry-specific configuration
+        industry_config = industry_registry.configure_tenant(industry_type, tenant_config)
+        
+        # Merge industry configuration with request data
+        full_config = {**tenant_config, **industry_config}
+        
+        # Add industry-specific additional fields
+        if industry_type == IndustryType.GOVERNMENT and tenant_data.clearance_level:
+            full_config["clearance_level"] = tenant_data.clearance_level
+        
+        if industry_type == IndustryType.RESEARCH and tenant_data.irb_approval is not None:
+            full_config["irb_approval"] = tenant_data.irb_approval
+        
+        # Validate compliance for the tenant
+        compliance_status = {}
+        for framework in industry_config.get("compliance", []):
+            try:
+                framework_status = compliance_registry.validate_compliance(
+                    framework, tenant_id, full_config
+                )
+                compliance_status[framework] = framework_status
+            except Exception as e:
+                logger.warning(f"Compliance validation failed for {framework}: {e}")
+                compliance_status[framework] = {"status": "validation_error", "error": str(e)}
+        
+        # Store tenant (in production, this would be saved to database)
+        tenant_storage[tenant_id] = {
+            "tenant_id": tenant_id,
+            "tenant_name": tenant_data.tenant_name,
+            "industry_type": industry_type.value,
+            "configuration": full_config,
+            "compliance_status": compliance_status,
+            "created_at": datetime.now(),
+            "status": "active"
+        }
+        
+        logger.info(f"Created tenant {tenant_id} for industry {industry_type.value}")
+        
+        return IndustryTenantResponse(
+            tenant_id=tenant_id,
+            tenant_name=tenant_data.tenant_name,
+            industry_type=industry_type.value,
+            configuration=full_config,
+            compliance_status=compliance_status,
+            created_at=datetime.now(),
+            status="active"
+        )
+        
+    except Exception as e:
+        logger.error(f"Failed to create tenant: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to create tenant: {str(e)}")
+
+
+@app.get("/v1/tenants/{tenant_id}", response_model=IndustryTenantResponse)
+async def get_tenant(
+    tenant_id: str = Path(..., description="Tenant ID")
+):
+    """Get tenant information"""
+    tenant = tenant_storage.get(tenant_id)
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+    
+    return IndustryTenantResponse(**tenant)
+
+
+@app.get("/v1/tenants", response_model=TenantListResponse)
+async def list_tenants(
+    industry_type: Optional[IndustryType] = Query(None, description="Filter by industry type"),
+    limit: int = Query(50, description="Maximum number of tenants to return"),
+    offset: int = Query(0, description="Number of tenants to skip")
+):
+    """List tenants with optional filtering"""
+    tenants = list(tenant_storage.values())
+    
+    # Filter by industry type if specified
+    if industry_type:
+        tenants = [t for t in tenants if t["industry_type"] == industry_type.value]
+    
+    # Apply pagination
+    paginated_tenants = tenants[offset:offset + limit]
+    
+    # Create industry breakdown
+    industry_breakdown = {}
+    for tenant in tenants:
+        industry = tenant["industry_type"]
+        industry_breakdown[industry] = industry_breakdown.get(industry, 0) + 1
+    
+    return TenantListResponse(
+        tenants=[IndustryTenantResponse(**tenant) for tenant in paginated_tenants],
+        total_count=len(tenants),
+        industry_breakdown=industry_breakdown
+    )
+
+
+@app.get("/v1/industries/{industry_type}/features", response_model=IndustryFeaturesResponse)
+async def get_industry_features(
+    industry_type: IndustryType = Path(..., description="Industry type")
+):
+    """Get features and capabilities for specific industry"""
+    try:
+        industry_features = industry_registry.get_industry_features(industry_type)
+        industry_module = industry_registry.get_module(industry_type)
+        
+        return IndustryFeaturesResponse(
+            industry_type=industry_type.value,
+            features=industry_features,
+            capabilities=industry_module.get_industry_features() if industry_module else {},
+            compliance_frameworks=[cf.value for cf in industry_module.get_compliance_frameworks()] if industry_module else []
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@app.post("/v1/compliance/assess", response_model=Dict[str, Any])
+async def assess_compliance(
+    assessment_request: ComplianceAssessmentRequest
+):
+    """Assess tenant compliance with specified framework"""
+    try:
+        # Check if tenant exists
+        tenant = tenant_storage.get(assessment_request.tenant_id)
+        if not tenant:
+            raise HTTPException(status_code=404, detail="Tenant not found")
+        
+        # Perform compliance assessment
+        assessment_result = compliance_registry.validate_compliance(
+            assessment_request.framework,
+            assessment_request.tenant_id,
+            tenant["configuration"]
+        )
+        
+        # Add assessment metadata
+        assessment_result["assessment_type"] = assessment_request.assessment_type
+        assessment_result["assessed_at"] = datetime.now().isoformat()
+        assessment_result["assessor"] = "TrustAI_Compliance_Engine"
+        
+        return assessment_result
+        
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        logger.error(f"Compliance assessment failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Assessment failed: {str(e)}")
+
+
+@app.get("/v1/compliance/frameworks/{framework}/requirements")
+async def get_compliance_requirements(
+    framework: str = Path(..., description="Compliance framework name")
+):
+    """Get compliance requirements for specific framework"""
+    try:
+        requirements = compliance_registry.get_compliance_requirements(framework)
+        return requirements
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@app.get("/v1/compliance/frameworks/{framework}/report/{tenant_id}")
+async def generate_compliance_report(
+    framework: str = Path(..., description="Compliance framework name"),
+    tenant_id: str = Path(..., description="Tenant ID")
+):
+    """Generate compliance report for tenant and framework"""
+    try:
+        # Check if tenant exists
+        tenant = tenant_storage.get(tenant_id)
+        if not tenant:
+            raise HTTPException(status_code=404, detail="Tenant not found")
+        
+        # Generate compliance report
+        report = compliance_registry.generate_compliance_report(framework, tenant_id)
+        return report
+        
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        logger.error(f"Failed to generate compliance report: {e}")
+        raise HTTPException(status_code=500, detail=f"Report generation failed: {str(e)}")
+
+
+@app.get("/v1/tenants/{tenant_id}/configuration")
+async def get_tenant_configuration(
+    tenant_id: str = Path(..., description="Tenant ID")
+):
+    """Get detailed tenant configuration"""
+    tenant = tenant_storage.get(tenant_id)
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+    
+    return {
+        "tenant_id": tenant_id,
+        "industry_configuration": tenant["configuration"],
+        "compliance_status": tenant["compliance_status"],
+        "supported_features": tenant["configuration"].get("features", {})
+    }
+
+
+@app.put("/v1/tenants/{tenant_id}/compliance")
+async def update_tenant_compliance(
+    tenant_id: str = Path(..., description="Tenant ID"),
+    compliance_updates: Dict[str, Any] = ...
+):
+    """Update tenant compliance status"""
+    tenant = tenant_storage.get(tenant_id)
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+    
+    # Update compliance status (in production, this would trigger re-validation)
+    for framework, status in compliance_updates.items():
+        if framework in tenant["compliance_status"]:
+            tenant["compliance_status"][framework].update(status)
+            tenant["compliance_status"][framework]["last_updated"] = datetime.now().isoformat()
+    
+    logger.info(f"Updated compliance for tenant {tenant_id}")
+    return {"status": "compliance_updated", "tenant_id": tenant_id}
+
+
+@app.get("/v1/platform/statistics")
+async def get_platform_statistics():
+    """Get platform-wide statistics"""
+    total_tenants = len(tenant_storage)
+    industry_breakdown = {}
+    compliance_summary = {}
+    
+    for tenant in tenant_storage.values():
+        industry = tenant["industry_type"]
+        industry_breakdown[industry] = industry_breakdown.get(industry, 0) + 1
+        
+        # Count compliance status
+        for framework, status in tenant["compliance_status"].items():
+            if framework not in compliance_summary:
+                compliance_summary[framework] = {"compliant": 0, "non_compliant": 0, "partial": 0}
+            
+            compliance_status = status.get("status", "unknown")
+            if compliance_status in compliance_summary[framework]:
+                compliance_summary[framework][compliance_status] += 1
+    
+    return {
+        "total_tenants": total_tenants,
+        "industry_breakdown": industry_breakdown,
+        "compliance_summary": compliance_summary,
+        "platform_status": "operational",
+        "last_updated": datetime.now().isoformat()
+    }
+
+
+# Error handlers
+@app.exception_handler(ValueError)
+async def value_error_handler(request, exc):
+    """Handle value errors"""
+    return {"error": "Invalid request", "detail": str(exc)}
+
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request, exc):
+    """Handle HTTP exceptions"""
+    return {"error": exc.detail, "status_code": exc.status_code}
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8000)

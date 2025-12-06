@@ -1,0 +1,210 @@
+# TrustAI Unified Platform .gitignore
+# ML Development Best Practices
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual Environments
+venv/
+env/
+ENV/
+.venv/
+.env/
+
+# IDEs and Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Jupyter Notebook
+.ipynb_checkpoints
+*.ipynb
+
+# Environment Variables
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Logs
+*.log
+logs/
+log/
+*.log.*
+
+# Data Files (sensitive)
+data/raw/
+data/processed/
+data/external/
+data/interim/
+*.csv
+*.tsv
+*.xlsx
+*.parquet
+*.feather
+*.h5
+*.hdf5
+*.pkl
+*.pickle
+data/models/
+models/*.pkl
+models/*.joblib
+models/*.h5
+models/*.pt
+models/*.pth
+models/*.ckpt
+models/*.safetensors
+
+# Configuration (sensitive)
+config/local/
+config/production/
+secrets/
+credentials/
+*.key
+*.pem
+*.crt
+*.p12
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Cache
+.cache/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Temporary Files
+*.tmp
+*.temp
+tmp/
+temp/
+.DS_Store
+Thumbs.db
+
+# OS Generated Files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Documentation Build
+site/
+docs/_build/
+
+# Docker
+.docker/
+
+# Testing
+.tox/
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+*.cover
+.hypothesis/
+
+# Deployment
+deployments/
+*.yaml.local
+*.yml.local
+
+# Backup Files
+*.bak
+*.backup
+*.orig
+
+# Large Media Files
+*.mp4
+*.avi
+*.mov
+*.wmv
+*.flv
+*.webm
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.svg
+*.ico
+
+# Generated Documentation
+docs/build/
+docs/_build/
+site/
+
+# Package Files
+*.tar.gz
+*.tar.bz2
+*.zip
+
+# Local Development
+.local/
+.local_config/
+
+# Test Results
+test-results/
+test_reports/
+
+# Performance Reports
+perf/
+profiling/
+
+# Security Scans
+*.sarif
+security-scan-results/
+
+# API Keys and Secrets (reemphasized)
+api_keys.txt
+secrets.txt
+credentials.json
+
+# Docker Volumes
+volumes/
+
+# Kubernetes
+*.kube.local
+
+# Terraform
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
+
+# Monitoring Data
+monitoring/data/
+metrics/
+
+# Research Data
+research/raw-data/
+research/datasets/
+*.dataset
+research/notebooks/output/
